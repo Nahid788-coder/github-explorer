@@ -1,73 +1,63 @@
-# React + TypeScript + Vite
+# GitHub Explorer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Explore any public GitHub profile: repositories, languages, recent activity and stats. Compare two developers side by side, save favorites with GitHub sign-in, and download a shareable dev card.
+Built by **[Nahid Husain Doi](https://portfolio-coral-nu-78.vercel.app)**.
 
-Currently, two official plugins are available:
+**Live:** https://github-explorer-ashen-two.vercel.app
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Profile insights:** total stars and forks, most starred repo, top topics, account age and last push.
+- **Language chart:** a donut chart of the languages across all repos.
+- **Repositories:** search, language filter, sort by update/stars/forks/name, show forks or archived repos.
+- **Repo details panel:** README, language breakdown and the latest commits.
+- **Recent activity:** a timeline of pushes, pull requests, issues, releases and stars.
+- **Compare:** two developers side by side, with the better value highlighted.
+- **Dev card:** download a PNG profile card in three styles, or copy a share link.
+- **Shareable URLs:** `/?user=octocat`, `/?compare=a,b`, `/?user=x&repo=x/y`.
+- **Recent searches**, and **Trending**, which shows the most searched profiles.
+- **GitHub sign-in + favorites** saved to your account.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## How it avoids duplicate requests
 
-## Expanding the ESLint configuration
+- The browser keeps every answer in memory and shares in-flight requests, so no screen asks for the same data twice. Filters, search and sorting run on data already loaded.
+- The server bundles a profile and all its repos into **one** request, and caches GitHub responses in MongoDB: profiles for 1 hour, repo details for 1 hour, activity for 10 minutes. Parallel requests share one GitHub call.
+- Trending and "recent searches" are recorded inside the profile request, and favorites and recent searches arrive with the single `/api/auth?action=me` call on page load.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Stack
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+React 19, TypeScript and Vite · Vercel serverless functions (`/api`) · MongoDB Atlas · GitHub REST API and OAuth.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Run locally
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+cp .env.example .env   # all keys are optional
+npm run dev            # also serves the /api functions
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Without a database the app still works. Caching, Trending and favorites are simply turned off.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Environment variables (Vercel → Settings → Environment Variables)
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+| Name | Needed for |
+| --- | --- |
+| `GITHUB_TOKEN` | A fine-grained token with **public repositories, read-only** access. It raises GitHub's limit from 60 to 5,000 requests an hour. |
+| `MONGO_URI` | MongoDB Atlas connection string, used for the cache, Trending, users and favorites. The database name is `github-explorer` (override it with `MONGO_DB`). |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | A GitHub OAuth App for "Sign in with GitHub". Set its callback URL to `https://<your-site>/api/auth-callback`. |
+| `SESSION_SECRET` | A long random string that signs the login cookie. |
+
+Sign-in only reads the public profile (no scopes). The GitHub token from sign-in is used once and never stored.
+
+## API
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/github?type=profile&login=` | Profile + up to 300 repos (cached) |
+| `GET /api/github?type=events&login=` | Recent public activity |
+| `GET /api/github?type=repo&owner=&name=` | README, languages, latest commits |
+| `GET /api/trending` | Most searched profiles (30 days) |
+| `GET /api/auth?action=me` · `login` · `POST logout` | Session, favorites, recent searches |
+| `POST /api/favorites` · `DELETE /api/favorites?kind=&key=` | Save / remove a favorite |
+
+Not affiliated with GitHub.
